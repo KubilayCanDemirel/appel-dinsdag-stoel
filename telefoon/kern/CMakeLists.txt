@@ -8,9 +8,10 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 foreach(o LLAMA_BUILD_COMMON LLAMA_BUILD_TOOLS LLAMA_BUILD_SERVER)
     set(${o} ON CACHE BOOL "" FORCE)
 endforeach()
-foreach(o LLAMA_BUILD_APP LLAMA_BUILD_EXAMPLES LLAMA_BUILD_TESTS LLAMA_BUILD_UI LLAMA_OPENSSL MTMD_VIDEO GGML_OPENMP)
+foreach(o LLAMA_BUILD_APP LLAMA_BUILD_EXAMPLES LLAMA_BUILD_TESTS LLAMA_BUILD_UI LLAMA_USE_PREBUILT_UI LLAMA_OPENSSL MTMD_VIDEO GGML_OPENMP)
     set(${o} OFF CACHE BOOL "" FORCE)
 endforeach()
+set(CMAKE_MACOSX_BUNDLE OFF)   # iOS maakt van elk hulpprogramma een app-bundel, en daar loopt llama.cpp op vast
 add_subdirectory(${LLAMA_DIR} llama EXCLUDE_FROM_ALL)
 
 add_library(telefoonkern STATIC telefoon.cpp telefoon.h)

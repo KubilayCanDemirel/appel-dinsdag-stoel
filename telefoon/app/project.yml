@@ -6,6 +6,9 @@ packages:
   StableDiffusion:   # Apples eigen code om Stable Diffusion op de Neural Engine te draaien
     url: https://github.com/apple/ml-stable-diffusion
     revision: ea2805dc1945be20561c77e5f6d1d9a5a637cda2
+schemes:
+  Werkpaard:
+    build: {targets: {Werkpaard: all}}
 targets:
   Werkpaard:
     type: application
