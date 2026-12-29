@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Soort Mac (is de ene vol, probeer dan de andere)
+        type: choice
+        options: [macos-26-intel, macos-26]
 permissions:
   contents: read
 concurrency:
@@ -29,8 +34,8 @@ jobs:
 
   iphone:
     name: App voor de iPhone
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}   # de app zelf is altijd voor de iPhone-chip
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Versies
@@ -54,7 +59,7 @@ jobs:
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
             -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_METAL_TARGET_OS=ios \
             -DGGML_ACCELERATE=ON -DGGML_BLAS_DEFAULT=ON -DGGML_NATIVE=OFF \
-            -DGGML_CPU_ARM_ARCH=armv8.6-a+dotprod+i8mm+bf16 \
+            -DGGML_CPU_ARM_ARCH=armv8.6-a+dotprod+i8mm+bf16+fp16 \
             -DCMAKE_C_FLAGS="-w -DNDEBUG" -DCMAKE_CXX_FLAGS="-w -DNDEBUG"
           cmake --build bouw --target telefoonkern -j "$(sysctl -n hw.logicalcpu)"
           mkdir -p telefoon/app/lib
@@ -63,9 +68,11 @@ jobs:
       - name: App bouwen
         run: |
           set -euo pipefail
-          command -v xcodegen >/dev/null || brew install --quiet xcodegen
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.45.4/xcodegen.zip
+          echo "090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef  $RUNNER_TEMP/xg.zip" | shasum -a 256 -c -
+          unzip -qo "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg"
           cd telefoon/app
-          xcodegen generate
+          "$RUNNER_TEMP/xg/xcodegen/bin/xcodegen" generate
           xcodebuild -project Werkpaard.xcodeproj -scheme Werkpaard -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/xcode.log" 2>&1 || {
               grep -E "error:|Undefined symbol|ld: |^  \"" "$RUNNER_TEMP/xcode.log" | sort -u | head -60; tail -30 "$RUNNER_TEMP/xcode.log"; exit 1; }
