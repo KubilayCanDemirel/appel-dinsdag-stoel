@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone-werkpaard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside>
+  <h1>iPhone-werkpaard</h1>
+  <div id="phone" role="status"></div>
+  <nav aria-label="Onderdelen">
+    <button data-v="chat">Chat</button><button data-v="code">Code</button><button data-v="beeld">Beeld</button><button data-v="modellen">Modellen</button><button data-v="afstellen">Afstellen</button>
+  </nav>
+  <div id="jobs" aria-live="polite"></div>
+  <div id="history"><div class="row"><h2>Gesprekken</h2><button id="fresh" class="link">Nieuw</button></div><div id="chats"></div></div>
+</aside>
+<main>
+  <section id="gesprek" hidden>
+    <div id="log" tabindex="-1"></div>
+    <form id="composer">
+      <div id="files"></div>
+      <textarea id="in" rows="1" aria-label="Bericht"></textarea>
+      <div class="row">
+        <select id="model" aria-label="Model"></select>
+        <button type="button" id="attach" class="link">Bestand toevoegen</button>
+        <span id="meta"></span>
+        <button type="button" id="halt" class="quiet" hidden>Stoppen</button><button id="send">Versturen</button>
+      </div>
+      <input type="file" id="pick" multiple hidden>
+    </form>
+  </section>
+  <section id="beeld" class="page" hidden>
+    <h2>Beeld maken</h2>
+    <form id="imgform">
+      <label for="iprompt">Beschrijf de afbeelding. Engels werkt het best.</label><textarea id="iprompt" rows="3" maxlength="2000" required></textarea>
+      <label for="ineg">Wat er niet in mag</label><input id="ineg" maxlength="500" value="blurry, low quality, watermark, text">
+      <div class="row"><label for="imodel">Model</label><select id="imodel"></select>
+        <label for="isteps">Stappen</label><select id="isteps"><option>12</option><option selected>20</option><option>30</option></select>
+        <label for="iunits">Rekendeel</label><select id="iunits"><option value="ne">Neural Engine</option><option value="gpu">GPU</option><option value="alles">Alles</option></select>
+        <button>Afbeelding maken</button></div>
+    </form>
+    <div id="images"></div>
+  </section>
+  <section id="modellen" class="page" hidden>
+    <h2>Modellen</h2>
+    <h3>Op de iPhone</h3><div id="onphone"></div>
+    <h3>Op de laptop</h3><div id="onlaptop"></div>
+    <div class="row"><button type="button" id="import" class="quiet">Eigen GGUF-bestand toevoegen</button><input type="file" id="importpick" accept=".gguf" hidden></div>
+    <h3>Ophalen bij Hugging Face</h3>
+    <form id="find" class="row"><input id="q" aria-label="Zoeken" placeholder="Zoek een model, of plak maker/model"><button>Zoeken</button></form>
+    <div id="found"></div>
+  </section>
+  <section id="afstellen" class="page" hidden>
+    <h2>Afstellen</h2>
+    <p>Probeert instellingen uit op je eigen iPhone en bewaart de snelste per model. Leg de telefoon koel neer, zonder hoesje.</p>
+    <form id="tuneform" class="row"><label for="tmodel">Model</label><select id="tmodel"></select><button>Afstellen</button></form>
+    <div id="result"></div>
+  </section>
+</main>
+<div id="toast" role="alert"></div>
+<script src="/app.js"></script>
+</body>
+</html>

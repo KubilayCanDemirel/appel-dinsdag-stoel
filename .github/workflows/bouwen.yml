@@ -1,0 +1,80 @@
+name: bouwen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bouwen
+  cancel-in-progress: true
+env:
+  LLAMA_COMMIT: 3234c400b5191de9bab75da54f77ef7c700f6f34
+
+jobs:
+  laptop:
+    name: Programma voor Windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24", cache: false}
+      - name: Bouwen
+        working-directory: laptop
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../iPhone-werkpaard.exe .
+      - uses: actions/upload-artifact@v4
+        with: {name: laptop-programma, path: iPhone-werkpaard.exe, if-no-files-found: error}
+
+  iphone:
+    name: App voor de iPhone
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versies
+        run: xcodebuild -version && cmake --version | head -1
+      - name: Kern uit de vorige keer
+        id: kern
+        uses: actions/cache@v4
+        with:
+          path: telefoon/app/lib
+          key: kern-${{ env.LLAMA_COMMIT }}-${{ hashFiles('telefoon/kern/**', '.github/workflows/bouwen.yml') }}
+      - name: Kern bouwen
+        if: steps.kern.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git init -q llama.cpp
+          git -C llama.cpp fetch -q --depth 1 https://github.com/ggml-org/llama.cpp "$LLAMA_COMMIT"
+          git -C llama.cpp checkout -q FETCH_HEAD
+          cmake -S telefoon/kern -B bouw -G "Unix Makefiles" \
+            -DLLAMA_DIR="$PWD/llama.cpp" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+            -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_METAL_TARGET_OS=ios \
+            -DGGML_ACCELERATE=ON -DGGML_BLAS_DEFAULT=ON -DGGML_NATIVE=OFF \
+            -DGGML_CPU_ARM_ARCH=armv8.6-a+dotprod+i8mm+bf16 \
+            -DCMAKE_C_FLAGS="-w -DNDEBUG" -DCMAKE_CXX_FLAGS="-w -DNDEBUG"
+          cmake --build bouw --target telefoonkern -j "$(sysctl -n hw.logicalcpu)"
+          mkdir -p telefoon/app/lib
+          find bouw -name '*.a' -print0 | xargs -0 libtool -static -no_warning_for_no_symbols -o telefoon/app/lib/libwerkpaardkern.a
+          ls -lh telefoon/app/lib
+      - name: App bouwen
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install --quiet xcodegen
+          cd telefoon/app
+          xcodegen generate
+          xcodebuild -project Werkpaard.xcodeproj -scheme Werkpaard -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/xcode.log" 2>&1 || {
+              grep -E "error:|Undefined symbol|ld: |^  \"" "$RUNNER_TEMP/xcode.log" | sort -u | head -60; tail -30 "$RUNNER_TEMP/xcode.log"; exit 1; }
+      - name: Inpakken
+        run: |
+          set -euo pipefail
+          mkdir -p Payload && cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Werkpaard.app" Payload/
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :MinimumOSVersion" Payload/Werkpaard.app/Info.plist
+          lipo -info Payload/Werkpaard.app/Werkpaard
+          zip -qry Werkpaard.ipa Payload && ls -lh Werkpaard.ipa
+      - uses: actions/upload-artifact@v4
+        with: {name: iphone-app, path: Werkpaard.ipa, if-no-files-found: error}

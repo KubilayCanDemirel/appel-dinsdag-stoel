@@ -1,0 +1,7 @@
+llama.cpp/
+bouw/
+Payload/
+*.ipa
+*.exe
+telefoon/app/lib/
+telefoon/app/*.xcodeproj/
